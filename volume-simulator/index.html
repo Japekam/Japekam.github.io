@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volume Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: punchy, adviser-to-adviser, no fluff
+   IDEA: a sales scoreboard that runs your year before you live it
+   PICTURE: the live monthly result, huge, plus a 12-month bar strip that re-rolls
+   COLOUR and TYPE: black/white with one mint field; Space Grotesk 700 + Inter
+   LAYOUT: mint result field beside the controls, simulation strip below, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#0f1110);--ink:light-dark(#121413,#eef1ee);--soft:light-dark(#5b625e,#a7b0ab);--line:light-dark(#e2e6e3,#2a2f2c);--mint:light-dark(#b8f5d0,#1f4d36);--mintink:light-dark(#0c3b25,#b8f5d0);--card:light-dark(#ffffff,#171a18);--bar:light-dark(#121413,#b8f5d0);--zero:light-dark(#d9ded9,#353b37)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.num{font-family:'Space Grotesk',Inter,sans-serif}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--soft);max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;margin-top:28px}
+.result{background:var(--mint);color:var(--mintink);border-radius:20px;padding:clamp(22px,3vw,36px);display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.result .lab{font-weight:600}
+.big{font-size:clamp(56px,9vw,104px);font-weight:700;line-height:.95;letter-spacing:-.02em}
+.big small{font-size:.32em;font-weight:500;letter-spacing:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pair .num{font-size:clamp(26px,3.2vw,36px);font-weight:700;line-height:1.1}
+.funnel{display:grid;gap:6px;margin-top:4px}
+.frow{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.5em;align-items:center;gap:10px;font-size:14px}
+.frow .track{height:14px;background:color-mix(in srgb,var(--mintink) 12%,transparent);border-radius:7px;overflow:hidden}
+.frow .fill{height:100%;background:var(--mintink);border-radius:7px;transition:width .35s}
+.frow .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.controls{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(20px,3vw,32px);display:grid;gap:18px;align-content:start}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button.on,button.primary{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid #2bb673;outline-offset:2px}
+.ctl label{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.ctl label output{font-family:'Space Grotesk',sans-serif;font-size:20px;white-space:nowrap}
+.ctl .hint{font-size:13px;color:var(--soft)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
+.sim{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(20px,3vw,32px)}
+.simhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px}
+.simhead h2{margin:0;font-size:clamp(24px,3vw,32px);line-height:1.1}
+.simhead p{margin:4px 0 0;color:var(--soft);max-width:60ch}
+.bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:end;height:220px;margin-top:24px;border-bottom:1.5px solid var(--ink)}
+.col{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:4px}
+.col .b{width:100%;background:var(--bar);border-radius:6px 6px 0 0;transition:height .45s cubic-bezier(.2,.8,.2,1)}
+.col .b.z{background:var(--zero);height:4px!important}
+.col .c{font:600 14px 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:6px;font-size:13px;color:var(--soft);text-align:center}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.stat{border-top:1.5px solid var(--line);padding-top:10px}
+.stat .num{font-size:clamp(24px,3vw,32px);font-weight:700;line-height:1.1}
+.stat div:last-child{font-size:14px;color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:20px}
+@media(max-width:760px){.top{grid-template-columns:1fr}.stats{grid-template-columns:1fr}.bars{gap:4px}.months{gap:4px;font-size:11px}.col .c{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.col .b,.frow .fill{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+<header>
+<h1>What does your volume really buy you?</h1>
+<p>Set how many people you reach each day and your own conversion rates. The result updates live, and the simulator plays out 12 random months so you can see how lumpy (or steady) your year looks.</p>
+</header>
+
+<section class="top">
+<div class="result" aria-live="polite">
+<div>
+<div class="lab">Settlements in an average month</div>
+<div class="big" id="rSet">2.2</div>
+</div>
+<div class="pair">
+<div><div class="lab">Settled a month</div><div class="num" id="rMon">$1.1m</div></div>
+<div><div class="lab">Settled a year</div><div class="num" id="rYr">$13.4m</div></div>
+</div>
+<div class="funnel" id="funnel"></div>
+</div>
+
+<div class="controls">
+<div class="presets" role="group" aria-label="Presets">
+<button data-p="5">Comfortable · 5/day</button>
+<button data-p="20">Steady · 20/day</button>
+<button data-p="100">Unreasonable · 100/day</button>
+</div>
+<div class="ctl"><label for="t">Touches a day <output id="ot"></output></label><input type="range" id="t" min="1" max="100" value="20"><div class="hint">Calls, texts, DMs, agent catch-ups, follow-ups. 21 working days a month.</div></div>
+<div class="ctl"><label for="r">Reply rate <output id="or"></output></label><input type="range" id="r" min="1" max="60" value="20"><div class="hint">Touches that turn into a real conversation.</div></div>
+<div class="ctl"><label for="c">Conversation → application <output id="oc"></output></label><input type="range" id="c" min="1" max="30" value="5"></div>
+<div class="ctl"><label for="a">Approval rate <output id="oa"></output></label><input type="range" id="a" min="30" max="100" value="70"></div>
+<div class="ctl"><label for="s">Settlement rate <output id="os"></output></label><input type="range" id="s" min="30" max="100" value="80"></div>
+<div class="ctl"><label for="l">Average loan <output id="ol"></output></label><input type="range" id="l" min="200000" max="1500000" step="25000" value="500000"></div>
+</div>
+</section>
+
+<section class="sim">
+<div class="simhead">
+<div><h2>Play out your next 12 months</h2><p>Each bar is one month of settlements, with real-world luck mixed in. Low volume swings wildly; high volume gets boringly reliable.</p></div>
+<button class="primary" id="roll">Simulate 12 months</button>
+</div>
+<div class="bars" id="bars" role="img" aria-label="Simulated settlements for each of the next 12 months"></div>
+<div class="months" id="months"></div>
+<div class="stats">
+<div class="stat"><div class="num" id="sTot">–</div><div>settlements this simulated year</div></div>
+<div class="stat"><div class="num" id="sZero">–</div><div>months with zero settlements</div></div>
+<div class="stat"><div class="num" id="pZero">–</div><div>chance any given month is a zero</div></div>
+</div>
+<p class="note">Illustrative only, not a forecast. Default 70% approval and 80% settlement rates come from the Loan Market Manukau targets model; the 20% reply and 5% application rates are examples, so plug in your own.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DAYS=21, M=['J','F','M','A','M','J','J','A','S','O','N','D'];
+const ids=['t','r','c','a','s','l'];
+const money=v=>v>=1e6?'$'+(v/1e6).toFixed(v>=1e7?0:1)+'m':'$'+Math.round(v/1e3)+'k';
+const fmt=(v,d=1)=>v>=100?Math.round(v).toLocaleString('en-NZ'):v.toFixed(v<10?d:0);
+try{const saved=JSON.parse(localStorage.getItem('volsim')||'{}');ids.forEach(k=>{if(saved[k]!=null)$(k).value=saved[k]})}catch(e){}
+
+function vals(){const o={};ids.forEach(k=>o[k]=+$(k).value);return o}
+function binom(n,p){let k=0;for(let i=0;i<n;i++)if(Math.random()<p)k++;return k}
+
+function update(){
+  const v=vals();
+  $('ot').textContent=v.t;$('or').textContent=v.r+'%';$('oc').textContent=v.c+'%';
+  $('oa').textContent=v.a+'%';$('os').textContent=v.s+'%';$('ol').textContent=money(v.l);
+  const touches=v.t*DAYS, conv=touches*v.r/100, apps=conv*v.c/100, appr=apps*v.a/100, set=appr*v.s/100;
+  $('rSet').textContent=fmt(set);
+  $('rMon').textContent=money(set*v.l);
+  $('rYr').textContent=money(set*v.l*12);
+  const rows=[['Touches',touches],['Conversations',conv],['Applications',apps],['Approvals',appr],['Settlements',set]];
+  $('funnel').innerHTML=rows.map(([n,x])=>`<div class="frow"><span>${n}</span><div class="track"><div class="fill" style="width:${Math.max(1.5,100*Math.sqrt(x/touches))}%"></div></div><span class="v">${fmt(x)}</span></div>`).join('');
+  document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',+b.dataset.p===v.t));
+  const p=(v.r/100)*(v.c/100)*(v.a/100)*(v.s/100);
+  const pz=Math.pow(1-p,touches);
+  $('pZero').textContent=pz<0.001?'< 0.1%':(pz*100).toFixed(pz<0.1?1:0)+'%';
+  try{localStorage.setItem('volsim',JSON.stringify(v))}catch(e){}
+}
+
+function simulate(){
+  const v=vals(), touches=v.t*DAYS, out=[];
+  for(let m=0;m<12;m++){
+    const conv=binom(touches,v.r/100), apps=binom(conv,v.c/100), appr=binom(apps,v.a/100);
+    out.push(binom(appr,v.s/100));
+  }
+  const max=Math.max(4,...out);
+  $('bars').innerHTML=out.map(n=>`<div class="col"><span class="c">${n}</span><div class="b${n?'':' z'}" style="height:0%"></div></div>`).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    $('bars').querySelectorAll('.b').forEach((b,i)=>{b.style.height=(out[i]/max*85)+'%'});
+  }));
+  const tot=out.reduce((x,y)=>x+y,0);
+  $('sTot').textContent=tot+' · '+money(tot*v.l);
+  $('sZero').textContent=out.filter(n=>!n).length+' of 12';
+  $('bars').setAttribute('aria-label','Simulated settlements by month: '+out.join(', '));
+}
+
+$('months').innerHTML=M.map(m=>`<span>${m}</span>`).join('');
+ids.forEach(k=>$(k).addEventListener('input',update));
+ids.forEach(k=>$(k).addEventListener('change',simulate));
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{$('t').value=b.dataset.p;update();simulate()}));
+$('roll').addEventListener('click',simulate);
+update();simulate();
+}
+</script>
+</body>
+</html>
